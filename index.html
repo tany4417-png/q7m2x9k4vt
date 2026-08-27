@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex, nosnippet">
+<meta name="googlebot" content="noindex, nofollow">
+<title>地権者名簿</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap">
+<style>
+  /* 明るい紙面に固定する。閲覧側がダークテーマでも白背景・黒文字のまま表示する */
+  :root {
+    --page-bg: #ececea;
+    --card-bg: #ffffff;
+    --row-alt: #f5f5f3;
+    --text: #101010;
+    --text-sub: #3a3a3a;
+    --text-label: #4a4a4a;
+    --rule: #a9a9a5;
+    --rule-light: #d5d5d1;
+    --head-bg: #2b2b2b;
+    --head-text: #ffffff;
+    --btn: #14488f;
+    --btn-hover: #0e3670;
+    --btn-text: #ffffff;
+    --chip-bg: #eef1f5;
+    --chip-line: #c3ccd8;
+    --font: "Noto Sans JP", "Meiryo", "Yu Gothic UI", "Hiragino Sans", sans-serif;
+    --font-num: "Consolas", "Menlo", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--page-bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.85;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 32px 18px 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+  }
+
+  h1 {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    margin: 0;
+    color: var(--text);
+  }
+
+  .area {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* エリアの帯。スクロール中も地図ボタンが画面に残る */
+  .area-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    padding: 14px 0 12px;
+    background: var(--page-bg);
+    border-bottom: 3px solid var(--head-bg);
+  }
+
+  h2 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    margin: 0;
+    color: var(--text);
+  }
+
+  .map-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    background: var(--btn);
+    color: var(--btn-text);
+    text-decoration: none;
+    padding: 12px 22px;
+    border-radius: 5px;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    line-height: 1.2;
+  }
+  .map-btn svg { width: 20px; height: 20px; flex: none; }
+  .map-btn:hover { background: var(--btn-hover); }
+  .map-btn:focus-visible {
+    outline: 3px solid var(--btn);
+    outline-offset: 3px;
+  }
+
+  .scroller {
+    overflow-x: auto;
+    background: var(--card-bg);
+    border: 1px solid var(--rule);
+    border-top: none;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15.5px;
+  }
+
+  thead th {
+    background: var(--head-bg);
+    color: var(--head-text);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-align: left;
+    padding: 11px 16px;
+    border-right: 1px solid #4a4a4a;
+    white-space: nowrap;
+  }
+  thead th:last-child { border-right: none; }
+
+  tbody td {
+    padding: 15px 16px;
+    border-bottom: 1px solid var(--rule-light);
+    border-right: 1px solid var(--rule-light);
+    vertical-align: top;
+    color: var(--text);
+  }
+  tbody td:last-child { border-right: none; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:nth-child(even) { background: var(--row-alt); }
+
+  .c-name {
+    min-width: 118px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .c-kana {
+    min-width: 122px;
+    color: var(--text-sub);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .c-lot { min-width: 116px; }
+  .c-met { min-width: 116px; }
+  .c-unmet { min-width: 100px; }
+  .c-note {
+    min-width: 320px;
+    color: var(--text);
+    line-height: 1.8;
+  }
+
+  .lots { display: flex; flex-wrap: wrap; gap: 6px; }
+  .lots span {
+    display: inline-block;
+    background: var(--chip-bg);
+    border: 1px solid var(--chip-line);
+    border-radius: 3px;
+    padding: 1px 8px;
+    font-family: var(--font-num);
+    font-size: 14.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  /* 狭い画面では1件1カードに畳む */
+  @media (max-width: 900px) {
+    .page { padding: 24px 12px 64px; gap: 30px; }
+    h1 { font-size: 25px; }
+    .area-bar { padding: 12px 0 10px; }
+    h2 { font-size: 20px; }
+    .map-btn { width: 100%; justify-content: center; padding: 14px 20px; }
+
+    .scroller { background: none; border: none; overflow-x: visible; }
+    thead { display: none; }
+    tbody, tr, td { display: block; }
+    tbody tr {
+      background: var(--card-bg);
+      border: 1px solid var(--rule);
+      border-radius: 5px;
+      margin-top: 14px;
+      padding: 8px 15px 14px;
+    }
+    tbody tr:nth-child(even) { background: var(--card-bg); }
+    tbody td {
+      padding: 8px 0;
+      border-bottom: none;
+      border-right: none;
+      min-width: 0;
+    }
+    tbody td:empty { display: none; }
+    tbody td::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      color: var(--text-label);
+      margin-bottom: 1px;
+    }
+    .c-name {
+      font-size: 19px;
+      border-bottom: 2px solid var(--rule-light);
+      padding-bottom: 8px;
+    }
+    .c-name::before { display: none; }
+    .c-kana {
+      padding-top: 2px;
+      font-size: 14px;
+      border-bottom: 2px solid var(--rule-light);
+      padding-bottom: 8px;
+    }
+    .c-kana::before { display: none; }
+  }
+</style>
+
+</head>
+<body>
+<div class="page">
+
+  <h1>地権者名簿</h1>
+
+  <section class="area">
+    <div class="area-bar">
+      <h2>総合ケアセンター南</h2>
+      <a class="map-btn" href="https://maps.app.goo.gl/zxJ8f5LgXyaobWwb7" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+        <span>Googleマップで開く</span>
+      </a>
+    </div>
+    <div class="scroller">
+      <table>
+        <thead>
+          <tr>
+            <th class="c-name">地権者</th>
+            <th class="c-kana">読み</th>
+            <th class="c-lot">地番</th>
+            <th class="c-met">対面者</th>
+            <th class="c-unmet">会えてない人</th>
+            <th class="c-note">備考</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c-name">瀧正明</td>
+            <td class="c-kana">たきまさあき</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3351-2</span><span>3343</span><span>3329-3</span><span>3329-2</span></div></td>
+            <td class="c-met" data-label="対面者">名義人、奥様</td>
+            <td class="c-unmet" data-label="会えてない人">息子</td>
+            <td class="c-note" data-label="備考">西さんと行って一瞬で断られた人。数年前まで自分でつくっていたが、引退後茶の木を深くこいだ。奥様は貸したほうがいいんじゃないというスタンスだが、ご主人さんがなにか気に入らなかった模様。息子と話をする約束はしてたが会う前に断られた。</td>
+          </tr>
+          <tr>
+            <td class="c-name">島野茂雄</td>
+            <td class="c-kana">しまのしげお</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3335-1</span><span>3336-1</span><span>3350</span><span>3347-1</span><span>3347-2</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">島野正博</td>
+            <td class="c-kana">しまのまさひろ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3348</span></div></td>
+            <td class="c-met" data-label="対面者">名義人ご夫婦</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">該当地は放棄地になっている。問題なく貸してくれそう。</td>
+          </tr>
+          <tr>
+            <td class="c-name">平井勤</td>
+            <td class="c-kana">ひらいつとむ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3346</span><span>3341</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">船木の藤田さんダミー地にも土地あり。使ってないし貸してくれるとのことだが、かなり高齢で行くたびに忘れられてる</td>
+          </tr>
+          <tr>
+            <td class="c-name">大村秀樹</td>
+            <td class="c-kana">おおむらひでき</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3339-2</span></div></td>
+            <td class="c-met" data-label="対面者">名義人母</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">大村秀樹さんのお母様と話した。秀樹さんの息子さんが流通サービスの社員。</td>
+          </tr>
+          <tr>
+            <td class="c-name">石間正道</td>
+            <td class="c-kana">いしままさみち</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3339-1</span><span>3342</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">鈴木美香</td>
+            <td class="c-kana">すずきみか</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3344</span></div></td>
+            <td class="c-met" data-label="対面者">名義人母</td>
+            <td class="c-unmet" data-label="会えてない人">娘様(名義人)</td>
+            <td class="c-note" data-label="備考">最近家の男性たちが一気に亡くなり、なにもわからないとのこと。該当地は放棄地っぽいが誰かに貸しており、果物を作ってるという認識。すごく警戒しており名義人である娘様についてなにも教えてくれなかった。</td>
+          </tr>
+          <tr>
+            <td class="c-name">坂下英智</td>
+            <td class="c-kana"></td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3394-3</span><span>3393-2</span><span>3394-4</span></div></td>
+            <td class="c-met" data-label="対面者">名義人ご夫婦</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">貸すことにとても前向きであり、車でいろんな場所にもっている土地をわざわざ案内してくれた。元農家だが引退後、ちゃんと手入れしているらしい。旦那さんが病気でしゃべるのが難しい。奥さんがしっかりしていいる。</td>
+          </tr>
+          <tr>
+            <td class="c-name">岩堀九一</td>
+            <td class="c-kana">いわほりきゅういち</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3338</span><span>3337</span><span>3392</span><span>3391</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet" data-label="会えてない人">息子様</td>
+            <td class="c-note" data-label="備考">親子で農家をしており、まだまだ続ける予定。息子様は忙しくなかなか家にいないとのこと。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="area">
+    <div class="area-bar">
+      <h2>平和タクシー南</h2>
+      <a class="map-btn" href="https://maps.app.goo.gl/oyXfFX7x8pGEH85Y6" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+        <span>Googleマップで開く</span>
+      </a>
+    </div>
+    <div class="scroller">
+      <table>
+        <thead>
+          <tr>
+            <th class="c-name">地権者</th>
+            <th class="c-kana">読み</th>
+            <th class="c-lot">地番</th>
+            <th class="c-met">対面者</th>
+            <th class="c-unmet">会えてない人</th>
+            <th class="c-note">備考</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c-name">石間勇</td>
+            <td class="c-kana">いしまいさむ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3414-6</span><span>3486</span><span>3476</span><span>3475</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">石間正道さんが本家であり、そちらに合わせるとのこと。承諾書もらう約束してるがタイミングが合わずまだできてない。</td>
+          </tr>
+          <tr>
+            <td class="c-name">瀧博雄</td>
+            <td class="c-kana">たきひろお</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3414-9</span><span>3417</span><span>3425-22</span><span>3425-2</span><span>3480</span><span>3487</span></div></td>
+            <td class="c-met" data-label="対面者">娘様(山岸潤子)</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">名義人は90歳を超えており、入院中。いつ亡くなってもおかしくないからとにかく早くしてほしい。弟様が蒸発した。娘の山岸潤子さんがいろいろ管理しているが、相続はできないと言っていた。登記簿の住所には普段おらず、日曜だけたまに来る。訪問時電話必須。</td>
+          </tr>
+          <tr>
+            <td class="c-name">鈴木泰郎</td>
+            <td class="c-kana">すずきやすろう</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3488-1</span></div></td>
+            <td class="c-met" data-label="対面者">名義人ご夫婦</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">西さんと一緒に訪問して承諾書回収したところ。名義人は米農家で、お茶は経験なし。草刈り業者紹介してほしいと言われていたがお断り済み</td>
+          </tr>
+          <tr>
+            <td class="c-name">大石隆敏</td>
+            <td class="c-kana">おおいしたかとし</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3477</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">西さんと一緒に訪問した。該当地は農家に貸してたが、わざわざ連絡してこちらに譲ってくれた。</td>
+          </tr>
+          <tr>
+            <td class="c-name">石間正道</td>
+            <td class="c-kana">いしままさみち</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3474</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">槙田利江</td>
+            <td class="c-kana">まきたとしえ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3472</span></div></td>
+            <td class="c-met" data-label="対面者">名義人ご夫婦、息子</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">息子が9月に連絡くれるとのこと。</td>
+          </tr>
+          <tr>
+            <td class="c-name">岩堀祥</td>
+            <td class="c-kana">いわほりしょう</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3471</span><span>3411</span><span>3365-1</span></div></td>
+            <td class="c-met" data-label="対面者">息子様</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">名義人は高齢であり、息子様が管理している。3471だけ島野喜代治さんの親戚が作ってる。それ以外は放棄地であり、ぜひ貸したい。</td>
+          </tr>
+          <tr>
+            <td class="c-name">岩堀昌雄</td>
+            <td class="c-kana">いわほりまさお</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3468-1</span></div></td>
+            <td class="c-met" data-label="対面者">長男、次男</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">名義人はなくなっており、息子達4人兄弟。長男も次男も農家がよければいいとのこと。</td>
+          </tr>
+          <tr>
+            <td class="c-name">島野喜代治</td>
+            <td class="c-kana">？(きよはるではない)</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3470-1</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">登記簿の住所にいつ行ってもいないが、土日ならたまにいるとのこと。</td>
+          </tr>
+          <tr>
+            <td class="c-name">塚本久蔵</td>
+            <td class="c-kana">つかもときゅうぞう</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3414-2</span><span>3412</span><span>3414-8</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">農家をやめており、最初は貸してくれるとのことだったが、知り合いがお茶をつくるために借りたいと言ってきたとのこと。</td>
+          </tr>
+          <tr>
+            <td class="c-name">吉添利道</td>
+            <td class="c-kana">よしぞえとしみち</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3414-7</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">一帯を広くやってる農家。高齢ではあるが今後も続けるとのこと。10年後はわからんけどと言っていた。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="area">
+    <div class="area-bar">
+      <h2>やまばと学園北</h2>
+      <a class="map-btn" href="https://maps.app.goo.gl/UCcE3cR99916q2WM7" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+        <span>Googleマップで開く</span>
+      </a>
+    </div>
+    <div class="scroller">
+      <table>
+        <thead>
+          <tr>
+            <th class="c-name">地権者</th>
+            <th class="c-kana">読み</th>
+            <th class="c-lot">地番</th>
+            <th class="c-met">対面者</th>
+            <th class="c-unmet">会えてない人</th>
+            <th class="c-note">備考</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c-name">池ヶ谷憲一</td>
+            <td class="c-kana">いけがやけんいち</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2131</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">池ヶ谷武</td>
+            <td class="c-kana">いけがやたけし</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2129</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">池ヶ谷勝洋</td>
+            <td class="c-kana">いけがやかつひろ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2128-1</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">良知義廣</td>
+            <td class="c-kana">らちよしひろ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2127</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">良知弘久</td>
+            <td class="c-kana">らちひろひさ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2126</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">良知芳和</td>
+            <td class="c-kana">らちよしかず</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2125</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">小塩次男</td>
+            <td class="c-kana">こしおじなん</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2224-1</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">10年近く前に辞めてから放置。借りてくれるとうれしい。ご主人の会話のペースがめちゃくちゃゆっくりだが貸すことのは前向き。奥さんは割としっかりしてる</td>
+          </tr>
+          <tr>
+            <td class="c-name">栗田ゆり</td>
+            <td class="c-kana">くりたゆり</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2137-1</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">峠山さんが訪問して見込みになった。間が結構空いたので忘れてるかも</td>
+          </tr>
+          <tr>
+            <td class="c-name">村田厚志</td>
+            <td class="c-kana">むらたあつし</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2138</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">短気なご主人。太陽光にも肯定的だった。</td>
+          </tr>
+          <tr>
+            <td class="c-name">田中フジ</td>
+            <td class="c-kana">たなかふじ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2135</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">良知修</td>
+            <td class="c-kana">らちおさむ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2139</span></div></td>
+            <td class="c-met" data-label="対面者">名義人</td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">今は萬年製茶にかしてるが、萬年製茶が嫌い。うちに借りてほしいとのこと。</td>
+          </tr>
+          <tr>
+            <td class="c-name">鈴木正章</td>
+            <td class="c-kana">すずきまさあき</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2134</span></div></td>
+            <td class="c-met" data-label="対面者">奥様</td>
+            <td class="c-unmet" data-label="会えてない人">子供</td>
+            <td class="c-note" data-label="備考">名義人は介護施設。数年前は作ってたが今は荒れているはず。子供に聞いてほしい。土日ならいる可能性ある。奥様としては貸したい</td>
+          </tr>
+          <tr>
+            <td class="c-name">良知信利</td>
+            <td class="c-kana">らちのぶとし</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2132</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">栗田雅之</td>
+            <td class="c-kana">くりたまさゆき</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2141</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">名義人はなくなっており、唯一の親族である弟は寄り付かない。相続も放棄したとのこと</td>
+          </tr>
+          <tr>
+            <td class="c-name">大石哲祐</td>
+            <td class="c-kana">おおいしてつひろ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2142-1</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">池ヶ谷茂</td>
+            <td class="c-kana">いけがやしげる</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2143-1</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">田中恒雄</td>
+            <td class="c-kana">たなかつねお？</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>2146-1</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">このあたりを広くやっている農家。まだやめるつもりはないし、息子がやるかもとのこと。ただ、息子は会社勤めであり話し合ったこともないらしいので願望かも。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="area">
+    <div class="area-bar">
+      <h2>藤田さんダミー</h2>
+      <a class="map-btn" href="https://maps.app.goo.gl/HEJiwjRuFzGs7dFN7" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+        <span>Googleマップで開く</span>
+      </a>
+    </div>
+    <div class="scroller">
+      <table>
+        <thead>
+          <tr>
+            <th class="c-name">地権者</th>
+            <th class="c-kana">読み</th>
+            <th class="c-lot">地番</th>
+            <th class="c-met">対面者</th>
+            <th class="c-unmet">会えてない人</th>
+            <th class="c-note">備考</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c-name">太田和広</td>
+            <td class="c-kana">おおたかずひろ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3152-2</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">地域で割と力強めの人だった気がする。藤田さんが訪問し、見込みになってた。</td>
+          </tr>
+          <tr>
+            <td class="c-name">塚本信雄</td>
+            <td class="c-kana">つかもとのぶお</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3151-5</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note"></td>
+          </tr>
+          <tr>
+            <td class="c-name">平井好弘</td>
+            <td class="c-kana">ひらいよしひろ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3151-3</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">現地で掃除しているところを藤田さんが声かけたら好弘さんだった。見込みになったがあまり覚えてない</td>
+          </tr>
+          <tr>
+            <td class="c-name">平井勤</td>
+            <td class="c-kana">ひらいつとむ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3151-2</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">吉田町のケアセンター南にもある。</td>
+          </tr>
+          <tr>
+            <td class="c-name">大草晃子</td>
+            <td class="c-kana">おおくさあきこ</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>3149-2</span><span>77-3</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">進入路のために必要。登記簿上の家は該当地のとなりにあるが普段は浜松に住んでてごくたまに来るらしい。該当地の隣の広いスペースも大草さんの土地だが、そこを進入路にしてた農家に金銭を要求するなどみんなに嫌われてそうだった。</td>
+          </tr>
+          <tr>
+            <td class="c-name">鈴木千春</td>
+            <td class="c-kana">すずきちはる</td>
+            <td class="c-lot" data-label="地番"><div class="lots"><span>77-2</span><span>3172-1</span></div></td>
+            <td class="c-met"></td>
+            <td class="c-unmet"></td>
+            <td class="c-note" data-label="備考">藤田さんと行って現役っぽかったが会えてない。見込みになってるところもあるが、藤田さんに聞いたところ多分ダミーと言っていた。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
